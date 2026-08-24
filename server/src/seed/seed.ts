@@ -10,23 +10,32 @@ import { Order } from "../models/Order";
 import { Settings } from "../models/Settings";
 import { categorySeed } from "./categories";
 import { productSeed } from "./products";
+import { CATEGORY_IMAGES } from "./categoryImages";
 import { toSlug } from "../utils/slug";
 import { nanoid } from "nanoid";
 
-function placeholderImages(slug: string) {
-  return [
-    { url: `https://picsum.photos/seed/${slug}-1/900/900`, key: `seed/${slug}/1.jpg`, alt: slug },
-    { url: `https://picsum.photos/seed/${slug}-2/900/900`, key: `seed/${slug}/2.jpg`, alt: slug },
-    { url: `https://picsum.photos/seed/${slug}-3/900/900`, key: `seed/${slug}/3.jpg`, alt: slug },
-  ];
+function placeholderImages(categorySlug: string, productSlug: string) {
+  const icons = CATEGORY_IMAGES[categorySlug];
+  if (icons) {
+    return icons.map((url, i) => ({
+      url,
+      key: `categories/${categorySlug}/placeholder-${i + 1}`,
+      alt: productSlug,
+    }));
+  }
+  // Fallback for a category with no generated icon yet.
+  return [{ url: `https://picsum.photos/seed/${productSlug}/900/900`, key: `seed/${productSlug}/1.jpg`, alt: productSlug }];
 }
 
 async function seedCategories() {
   const map = new Map<string, mongoose.Types.ObjectId>();
   for (const c of categorySeed) {
+    const image = CATEGORY_IMAGES[c.slug]
+      ? { url: CATEGORY_IMAGES[c.slug][0], key: `categories/${c.slug}/placeholder-1` }
+      : undefined;
     const category = await Category.findOneAndUpdate(
       { slug: c.slug },
-      { $set: c },
+      { $set: { ...c, ...(image ? { image } : {}) } },
       { upsert: true, new: true }
     );
     map.set(c.slug, category._id);
@@ -58,7 +67,7 @@ async function seedProducts(categoryMap: Map<string, mongoose.Types.ObjectId>) {
       price: p.price,
       oldPrice: p.oldPrice,
       stock: p.stock,
-      images: placeholderImages(slug),
+      images: placeholderImages(p.categorySlug, slug),
       description: p.description,
       specifications: p.specifications,
       colors: p.colors,

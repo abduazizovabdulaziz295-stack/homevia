@@ -146,6 +146,7 @@ export interface StoreSettings {
   storeName: string;
   logoUrl?: string;
   phone: string;
+  email: string;
   telegram: string;
   instagram?: string;
   address: string;
@@ -153,4 +154,5 @@ export interface StoreSettings {
   deliveryFee: number;
   freeDeliveryThreshold: number;
   currency: string;
+  mapEmbedUrl?: string;
 }

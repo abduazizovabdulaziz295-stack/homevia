@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Truck, ShieldCheck, Headphones, Award, MapPin, Clock, Phone, Send } from "lucide-react";
+import { Truck, ShieldCheck, Headphones, Award, MapPin, Clock, Phone, Send, Mail } from "lucide-react";
 import { serverGet } from "@/lib/api-server";
 import { StoreSettings } from "@/types";
 import { SectionHeading } from "@/components/shared/section-heading";
@@ -110,8 +110,9 @@ export default async function AboutPage() {
       </section>
 
       <section className="border-t border-border bg-secondary/30 py-16">
-        <div className="container grid gap-6 sm:grid-cols-3">
+        <div className="container grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <ContactInfo icon={Phone} label="Telefon" value={settings?.phone ?? "+998 71 200 00 00"} />
+          <ContactInfo icon={Mail} label="Email" value={settings?.email ?? "info@homevia.uz"} />
           <ContactInfo icon={Send} label="Telegram" value={settings?.telegram ?? "@homevia_uz"} />
           <ContactInfo icon={MapPin} label="Manzil" value={settings?.address ?? "Toshkent sh., Chilonzor tumani"} />
         </div>

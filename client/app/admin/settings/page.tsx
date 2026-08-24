@@ -59,6 +59,10 @@ export default function AdminSettingsPage() {
                 <Input {...form.register("phone")} />
               </div>
               <div className="space-y-1.5">
+                <Label>Email</Label>
+                <Input type="email" {...form.register("email")} />
+              </div>
+              <div className="space-y-1.5">
                 <Label>Telegram</Label>
                 <Input {...form.register("telegram")} />
               </div>
@@ -69,6 +73,16 @@ export default function AdminSettingsPage() {
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>Manzil</Label>
                 <Input {...form.register("address")} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Google Maps embed havolasi (ixtiyoriy)</Label>
+                <Input
+                  placeholder="https://maps.google.com/maps?...&output=embed"
+                  {...form.register("mapEmbedUrl")}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Bo&apos;sh qoldirilsa, yuqoridagi manzil bo&apos;yicha avtomatik xarita ko&apos;rsatiladi.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label>Ish vaqti</Label>
