@@ -8,7 +8,7 @@ import { Product } from "../models/Product";
 import { Cart } from "../models/Cart";
 import { User } from "../models/User";
 import { calculateDeliveryFee, generateOrderNumber } from "../services/order.service";
-import { notifyAdminNewOrder, notifyCustomerOrderStatus } from "../services/telegram.service";
+import { notifyAdminNewOrder, notifyAdminOrderCancelled, notifyCustomerOrderStatus } from "../services/telegram.service";
 
 export const createOrder = catchAsync(async (req: Request, res: Response) => {
   const { items, customer, deliveryMethod, paymentMethod } = req.body;
@@ -74,6 +74,31 @@ export const getMyOrderById = catchAsync(async (req: Request, res: Response) => 
   const order = await Order.findOne({ _id: req.params.id, user: req.user!._id });
   if (!order) throw ApiError.notFound("Order not found");
   sendSuccess(res, order);
+});
+
+const CUSTOMER_CANCELLABLE_STATUSES: OrderStatus[] = ["PENDING", "CONFIRMED"];
+
+export const cancelMyOrder = catchAsync(async (req: Request, res: Response) => {
+  const order = await Order.findOne({ _id: req.params.id, user: req.user!._id });
+  if (!order) throw ApiError.notFound("Order not found");
+
+  if (!CUSTOMER_CANCELLABLE_STATUSES.includes(order.status)) {
+    throw ApiError.badRequest(
+      "Bu buyurtma allaqachon tayyorlanmoqda — uni bekor qilish uchun biz bilan bog'laning"
+    );
+  }
+
+  await Promise.all(
+    order.items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.quantity } }))
+  );
+
+  order.status = "CANCELLED";
+  order.statusHistory.push({ status: "CANCELLED", changedAt: new Date(), note: "Mijoz tomonidan bekor qilindi" });
+  await order.save();
+
+  notifyAdminOrderCancelled(order);
+
+  sendSuccess(res, order, "Order cancelled");
 });
 
 // ── Admin ──────────────────────────────────────────────────────────────

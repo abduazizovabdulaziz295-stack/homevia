@@ -40,6 +40,15 @@ function formatUZS(n: number): string {
   return new Intl.NumberFormat("uz-UZ").format(Math.round(n)) + " UZS";
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  PENDING: "Kutilmoqda",
+  CONFIRMED: "Tasdiqlandi",
+  PROCESSING: "Tayyorlanmoqda",
+  SHIPPED: "Yetkazilmoqda",
+  DELIVERED: "Yetkazib berildi",
+  CANCELLED: "Bekor qilindi",
+};
+
 export function notifyAdminNewOrder(order: IOrder) {
   if (!env.telegramAdminChatId) return;
   const productLines = order.items
@@ -61,19 +70,23 @@ export function notifyAdminNewOrder(order: IOrder) {
 }
 
 export function notifyCustomerOrderStatus(chatId: number, order: IOrder) {
-  const statusLabels: Record<string, string> = {
-    PENDING: "Kutilmoqda",
-    CONFIRMED: "Tasdiqlandi",
-    PROCESSING: "Tayyorlanmoqda",
-    SHIPPED: "Yetkazilmoqda",
-    DELIVERED: "Yetkazib berildi",
-    CANCELLED: "Bekor qilindi",
-  };
   safe(() =>
     telegram().sendMessage(
       chatId,
-      `📦 Buyurtma #${order.orderNumber} holati yangilandi:\n\n*${statusLabels[order.status] ?? order.status}*`,
+      `📦 Buyurtma #${order.orderNumber} holati yangilandi:\n\n*${STATUS_LABELS[order.status] ?? order.status}*`,
       { parse_mode: "Markdown" }
     )
   );
+}
+
+export function notifyAdminOrderCancelled(order: IOrder) {
+  if (!env.telegramAdminChatId) return;
+  const text =
+    `❌ *BUYURTMA BEKOR QILINDI*\n\n` +
+    `Order: #${order.orderNumber}\n` +
+    `Customer: ${order.customer.name}\n` +
+    `Phone: ${order.customer.phone}\n\n` +
+    `Mijoz o'zi bekor qildi.`;
+
+  safe(() => telegram().sendMessage(env.telegramAdminChatId, text, { parse_mode: "Markdown" }));
 }

@@ -1,18 +1,32 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
-import { useMyOrder } from "@/hooks/use-orders";
+import { toast } from "sonner";
+import { CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
+import { useMyOrder, useCancelMyOrder } from "@/hooks/use-orders";
 import { formatCurrency, formatDateTime, cn } from "@/lib/utils";
 import { ORDER_STATUS_LABELS, OrderStatusBadge } from "@/components/shared/order-status-badge";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { ApiClientError } from "@/lib/api";
 import { ORDER_STATUSES_FLOW } from "@/lib/constants";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+const CUSTOMER_CANCELLABLE_STATUSES = ["PENDING", "CONFIRMED"];
 
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data: order, isLoading } = useMyOrder(id);
+  const cancelOrder = useCancelMyOrder();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -25,7 +39,18 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   if (!order) return <p className="text-sm text-muted-foreground">Buyurtma topilmadi</p>;
 
   const isCancelled = order.status === "CANCELLED";
+  const canCancel = CUSTOMER_CANCELLABLE_STATUSES.includes(order.status);
   const currentIndex = ORDER_STATUSES_FLOW.indexOf(order.status);
+
+  async function handleCancel() {
+    try {
+      await cancelOrder.mutateAsync(id);
+      toast.success("Buyurtma bekor qilindi");
+      setConfirmOpen(false);
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Bekor qilishda xatolik yuz berdi");
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -34,7 +59,14 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           <h1 className="text-xl font-bold">Buyurtma #{order.orderNumber}</h1>
           <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
         </div>
-        <OrderStatusBadge status={order.status} className="px-3 py-1.5 text-sm" />
+        <div className="flex items-center gap-2">
+          <OrderStatusBadge status={order.status} className="px-3 py-1.5 text-sm" />
+          {canCancel && (
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" onClick={() => setConfirmOpen(true)}>
+              <XCircle className="h-4 w-4" /> Bekor qilish
+            </Button>
+          )}
+        </div>
       </div>
 
       {!isCancelled && (
@@ -118,6 +150,26 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       <Link href="/profile/orders" className="text-sm text-primary hover:underline">
         &larr; Barcha buyurtmalarga qaytish
       </Link>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Buyurtmani bekor qilish</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            #{order.orderNumber} raqamli buyurtmani bekor qilishni tasdiqlaysizmi? Bu amalni ortga qaytarib bo&apos;lmaydi.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+              Yo&apos;q
+            </Button>
+            <Button variant="destructive" onClick={handleCancel} disabled={cancelOrder.isPending}>
+              {cancelOrder.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Ha, bekor qilish
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

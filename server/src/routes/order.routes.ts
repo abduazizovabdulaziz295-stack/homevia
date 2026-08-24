@@ -10,6 +10,7 @@ const router = Router();
 router.post("/", requireAuth, validate(createOrderSchema), orderController.createOrder);
 router.get("/my", requireAuth, orderController.getMyOrders);
 router.get("/my/:id", requireAuth, orderController.getMyOrderById);
+router.put("/my/:id/cancel", requireAuth, orderController.cancelMyOrder);
 
 // Admin
 router.get("/admin/all", requireAdmin, orderController.adminListOrders);

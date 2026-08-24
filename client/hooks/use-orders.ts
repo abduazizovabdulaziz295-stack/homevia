@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Order } from "@/types";
 
+const FINAL_STATUSES: Order["status"][] = ["DELIVERED", "CANCELLED"];
+
 export function useMyOrders() {
   return useQuery({
     queryKey: ["orders", "my"],
@@ -11,6 +13,8 @@ export function useMyOrders() {
       const res = await api.get<Order[]>("/orders/my");
       return res.data;
     },
+    refetchInterval: (query) =>
+      query.state.data?.some((o) => !FINAL_STATUSES.includes(o.status)) ? 15_000 : false,
   });
 }
 
@@ -22,6 +26,9 @@ export function useMyOrder(id: string | undefined) {
       return res.data;
     },
     enabled: !!id,
+    // Poll while the order is still active so an admin's status change
+    // (e.g. PENDING -> CONFIRMED) shows up here without a manual refresh.
+    refetchInterval: (query) => (query.state.data && FINAL_STATUSES.includes(query.state.data.status) ? false : 10_000),
   });
 }
 
@@ -38,6 +45,17 @@ export function useCreateOrder() {
     mutationFn: (payload: CreateOrderPayload) => api.post<Order>("/orders", payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useCancelMyOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.put<Order>(`/orders/my/${id}/cancel`),
+    onSuccess: (_res, id) => {
+      queryClient.invalidateQueries({ queryKey: ["orders", "my"] });
+      queryClient.invalidateQueries({ queryKey: ["orders", "my", id] });
     },
   });
 }
