@@ -37,6 +37,7 @@ export interface CreateOrderPayload {
   customer: { name: string; phone: string; address: string; city: string; comment?: string };
   deliveryMethod: "COURIER" | "PICKUP";
   paymentMethod: "CASH" | "CARD" | "ONLINE";
+  promoCode?: string;
 }
 
 export function useCreateOrder() {

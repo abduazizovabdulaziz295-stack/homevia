@@ -8,10 +8,11 @@ import { Product } from "../models/Product";
 import { Cart } from "../models/Cart";
 import { User } from "../models/User";
 import { calculateDeliveryFee, generateOrderNumber } from "../services/order.service";
+import { evaluatePromoCode, incrementPromoUsage } from "../services/promo.service";
 import { notifyAdminNewOrder, notifyAdminOrderCancelled, notifyCustomerOrderStatus } from "../services/telegram.service";
 
 export const createOrder = catchAsync(async (req: Request, res: Response) => {
-  const { items, customer, deliveryMethod, paymentMethod } = req.body;
+  const { items, customer, deliveryMethod, paymentMethod, promoCode } = req.body;
 
   const productIds = items.map((i: { productId: string }) => i.productId);
   const products = await Product.find({ _id: { $in: productIds }, isActive: true });
@@ -19,6 +20,7 @@ export const createOrder = catchAsync(async (req: Request, res: Response) => {
 
   let subtotal = 0;
   const orderItems = [];
+  const evalItems = [];
   for (const item of items) {
     const product = productMap.get(item.productId);
     if (!product) throw ApiError.badRequest(`Product ${item.productId} not found`);
@@ -34,10 +36,19 @@ export const createOrder = catchAsync(async (req: Request, res: Response) => {
       quantity: item.quantity,
       color: item.color,
     });
+    evalItems.push({ product, quantity: item.quantity });
+  }
+
+  let discount = 0;
+  let appliedPromo: Awaited<ReturnType<typeof evaluatePromoCode>>["promo"] | null = null;
+  if (promoCode) {
+    const result = await evaluatePromoCode(promoCode, evalItems, req.user!.id);
+    discount = result.discountAmount;
+    appliedPromo = result.promo;
   }
 
   const deliveryFee = calculateDeliveryFee(subtotal, deliveryMethod);
-  const total = subtotal + deliveryFee;
+  const total = Math.max(0, subtotal - discount) + deliveryFee;
   const orderNumber = await generateOrderNumber();
 
   const order = await Order.create({
@@ -46,7 +57,8 @@ export const createOrder = catchAsync(async (req: Request, res: Response) => {
     customer,
     items: orderItems,
     subtotal,
-    discount: 0,
+    discount,
+    promoCode: appliedPromo?.code,
     deliveryFee,
     total,
     deliveryMethod,
@@ -57,6 +69,8 @@ export const createOrder = catchAsync(async (req: Request, res: Response) => {
   await Promise.all(
     orderItems.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: -i.quantity } }))
   );
+
+  if (appliedPromo) await incrementPromoUsage(appliedPromo.id);
 
   await Cart.updateOne({ user: req.user!._id }, { $set: { items: [] } });
 

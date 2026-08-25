@@ -45,6 +45,7 @@ export interface IOrder extends Document {
   items: IOrderItem[];
   subtotal: number;
   discount: number;
+  promoCode?: string;
   deliveryFee: number;
   total: number;
   deliveryMethod: "COURIER" | "PICKUP";
@@ -90,6 +91,7 @@ const OrderSchema = new Schema<IOrder>(
     items: { type: [OrderItemSchema], required: true, validate: (v: unknown[]) => v.length > 0 },
     subtotal: { type: Number, required: true },
     discount: { type: Number, default: 0 },
+    promoCode: { type: String },
     deliveryFee: { type: Number, default: 0 },
     total: { type: Number, required: true },
     deliveryMethod: { type: String, enum: ["COURIER", "PICKUP"], default: "COURIER" },

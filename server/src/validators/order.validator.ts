@@ -24,6 +24,7 @@ export const createOrderSchema = z.object({
     }),
     deliveryMethod: z.enum(["COURIER", "PICKUP"]).optional().default("COURIER"),
     paymentMethod: z.enum(["CASH", "CARD", "ONLINE"]).optional().default("CASH"),
+    promoCode: z.string().trim().min(1).optional(),
   }),
 });
 

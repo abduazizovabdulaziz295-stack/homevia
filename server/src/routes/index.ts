@@ -8,6 +8,7 @@ import cartRoutes from "./cart.routes";
 import wishlistRoutes from "./wishlist.routes";
 import analyticsRoutes from "./analytics.routes";
 import settingsRoutes from "./settings.routes";
+import promoRoutes from "./promo.routes";
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use("/cart", cartRoutes);
 router.use("/wishlist", wishlistRoutes);
 router.use("/analytics", analyticsRoutes);
 router.use("/settings", settingsRoutes);
+router.use("/promo", promoRoutes);
 
 export default router;

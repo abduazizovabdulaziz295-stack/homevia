@@ -104,6 +104,7 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   discount: number;
+  promoCode?: string;
   deliveryFee: number;
   total: number;
   deliveryMethod: "COURIER" | "PICKUP";
@@ -140,6 +141,25 @@ export interface ApiEnvelope<T> {
   message: string;
   data: T;
   meta?: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export type DiscountType = "PERCENT" | "FIXED";
+
+export interface PromoCode {
+  _id: string;
+  code: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderAmount: number;
+  startsAt?: string;
+  expiresAt?: string;
+  applicableCategory?: Category | string;
+  newCustomersOnly: boolean;
+  maxUses?: number;
+  maxUsesPerCustomer: number;
+  usedCount: number;
+  isActive: boolean;
+  createdAt: string;
 }
 
 export interface StoreSettings {

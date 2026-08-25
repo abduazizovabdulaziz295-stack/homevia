@@ -12,6 +12,7 @@ const TITLES: Record<string, string> = {
   "/admin/products": "Mahsulotlar",
   "/admin/categories": "Kategoriyalar",
   "/admin/orders": "Buyurtmalar",
+  "/admin/promocodes": "Promokodlar",
   "/admin/customers": "Mijozlar",
   "/admin/analytics": "Analitika",
   "/admin/settings": "Sozlamalar",

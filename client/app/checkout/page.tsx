@@ -8,11 +8,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Send, ShoppingBag, Truck, Store, Banknote, CreditCard } from "lucide-react";
+import { Loader2, Send, ShoppingBag, Truck, Store, Banknote, CreditCard, Tag, X } from "lucide-react";
 import { useCartStore } from "@/store/cart-store";
 import { useIsAuthenticated } from "@/hooks/use-auth";
 import { useStoreSettings } from "@/hooks/use-settings";
 import { useCreateOrder } from "@/hooks/use-orders";
+import { useValidatePromo, ValidatePromoResult } from "@/hooks/use-promo";
 import { useUIStore } from "@/store/ui-store";
 import { formatCurrency, cn } from "@/lib/utils";
 import { ApiClientError } from "@/lib/api";
@@ -40,7 +41,12 @@ export default function CheckoutPage() {
   const { isAuthenticated, isLoading, user } = useIsAuthenticated();
   const { data: settings } = useStoreSettings();
   const createOrder = useCreateOrder();
+  const validatePromo = useValidatePromo();
   const setLoginOpen = useUIStore((s) => s.setLoginOpen);
+
+  const [promoInput, setPromoInput] = React.useState("");
+  const [appliedPromo, setAppliedPromo] = React.useState<ValidatePromoResult | null>(null);
+  const [promoError, setPromoError] = React.useState<string | null>(null);
 
   const form = useForm<CheckoutForm>({
     resolver: zodResolver(checkoutSchema),
@@ -71,15 +77,38 @@ export default function CheckoutPage() {
   const deliveryMethod = form.watch("deliveryMethod");
   const deliveryFee =
     deliveryMethod === "PICKUP" ? 0 : subtotal() >= (settings?.freeDeliveryThreshold ?? 3_000_000) ? 0 : settings?.deliveryFee ?? 30_000;
-  const total = subtotal() + deliveryFee;
+  const discount = appliedPromo?.discountAmount ?? 0;
+  const total = Math.max(0, subtotal() - discount) + deliveryFee;
+
+  const orderItems = items.map((i) => ({ productId: i.productId, quantity: i.quantity, color: i.color }));
+
+  async function handleApplyPromo() {
+    if (!promoInput.trim()) return;
+    setPromoError(null);
+    try {
+      const res = await validatePromo.mutateAsync({ code: promoInput.trim(), items: orderItems });
+      setAppliedPromo(res.data);
+      toast.success("Promokod qo'llandi!");
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err instanceof ApiClientError ? err.message : "Promokod noto'g'ri");
+    }
+  }
+
+  function handleRemovePromo() {
+    setAppliedPromo(null);
+    setPromoInput("");
+    setPromoError(null);
+  }
 
   async function onSubmit(values: CheckoutForm) {
     try {
       const res = await createOrder.mutateAsync({
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, color: i.color })),
+        items: orderItems,
         customer: { name: values.name, phone: values.phone, address: values.address, city: values.city, comment: values.comment },
         deliveryMethod: values.deliveryMethod,
         paymentMethod: values.paymentMethod,
+        promoCode: appliedPromo?.code,
       });
       clear();
       toast.success("Buyurtma muvaffaqiyatli qabul qilindi!");
@@ -228,11 +257,52 @@ export default function CheckoutPage() {
 
           <Separator className="my-4" />
 
+          <div className="flex flex-col gap-2">
+            <Label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Tag className="h-3.5 w-3.5" /> Promokod
+            </Label>
+            {appliedPromo ? (
+              <div className="flex items-center justify-between rounded-xl border border-success/40 bg-success/10 px-3 py-2">
+                <span className="font-mono text-sm font-semibold text-success">{appliedPromo.code}</span>
+                <button type="button" onClick={handleRemovePromo} className="text-muted-foreground hover:text-destructive">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder="PROMOKOD"
+                  className="uppercase"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleApplyPromo();
+                    }
+                  }}
+                />
+                <Button type="button" variant="outline" onClick={handleApplyPromo} disabled={validatePromo.isPending || !promoInput.trim()}>
+                  {validatePromo.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Qo'llash"}
+                </Button>
+              </div>
+            )}
+            {promoError && <p className="text-xs text-destructive">{promoError}</p>}
+          </div>
+
+          <Separator className="my-4" />
+
           <div className="flex flex-col gap-2.5 text-sm">
             <div className="flex justify-between text-muted-foreground">
               <span>Mahsulotlar narxi</span>
               <span className="text-foreground">{formatCurrency(subtotal())}</span>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-success">
+                <span>Chegirma ({appliedPromo?.code})</span>
+                <span>-{formatCurrency(discount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-muted-foreground">
               <span>Yetkazib berish</span>
               <span className="text-foreground">{deliveryFee === 0 ? "Bepul" : formatCurrency(deliveryFee)}</span>

@@ -11,6 +11,7 @@ import {
   BarChart3,
   Settings,
   LogOut,
+  Tag,
 } from "lucide-react";
 import { cn, getInitials } from "@/lib/utils";
 import { useAdminMe, useAdminLogout } from "@/hooks/use-admin-auth";
@@ -22,6 +23,7 @@ const NAV = [
   { href: "/admin/products", label: "Mahsulotlar", icon: Package },
   { href: "/admin/categories", label: "Kategoriyalar", icon: FolderTree },
   { href: "/admin/orders", label: "Buyurtmalar", icon: ShoppingCart },
+  { href: "/admin/promocodes", label: "Promokodlar", icon: Tag },
   { href: "/admin/customers", label: "Mijozlar", icon: Users },
   { href: "/admin/analytics", label: "Analitika", icon: BarChart3 },
   { href: "/admin/settings", label: "Sozlamalar", icon: Settings },
