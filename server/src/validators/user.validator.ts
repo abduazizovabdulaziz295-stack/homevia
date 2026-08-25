@@ -20,3 +20,10 @@ export const addAddressSchema = z.object({
     isDefault: z.coerce.boolean().optional().default(false),
   }),
 });
+
+export const broadcastSchema = z.object({
+  body: z.object({
+    segment: z.enum(["vip", "new", "active", "inactive", "all"]),
+    message: z.string().trim().min(1).max(2000),
+  }),
+});

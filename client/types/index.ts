@@ -140,8 +140,16 @@ export interface ApiEnvelope<T> {
   success: boolean;
   message: string;
   data: T;
-  meta?: { page: number; limit: number; total: number; totalPages: number };
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    segmentCounts?: Record<CustomerSegment, number>;
+  };
 }
+
+export type CustomerSegment = "vip" | "new" | "active" | "inactive";
 
 export type DiscountType = "PERCENT" | "FIXED";
 

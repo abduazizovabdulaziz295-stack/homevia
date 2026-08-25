@@ -7,6 +7,7 @@ import { Product, IProduct } from "../models/Product";
 import { Category } from "../models/Category";
 import { uniqueSlug } from "../utils/slug";
 import { uploadProductImage, deleteProductImage } from "../services/cloudinary.service";
+import { checkWishlistAlerts } from "../services/wishlistAlert.service";
 import { nanoid } from "nanoid";
 
 const SORT_MAP: Record<string, Record<string, 1 | -1>> = {
@@ -145,6 +146,7 @@ export const updateProduct = catchAsync(async (req: Request, res: Response) => {
   const product = await Product.findById(req.params.id);
   if (!product) throw ApiError.notFound("Product not found");
 
+  const before = { price: product.price, discount: product.discount, stock: product.stock };
   const body = req.body;
 
   if (body.category) {
@@ -169,6 +171,8 @@ export const updateProduct = catchAsync(async (req: Request, res: Response) => {
 
   Object.assign(product, body);
   await product.save();
+
+  checkWishlistAlerts(before, product).catch((err) => console.error("[wishlistAlert]", err));
 
   sendSuccess(res, product, "Product updated");
 });

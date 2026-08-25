@@ -9,7 +9,16 @@ import { Cart } from "../models/Cart";
 import { User } from "../models/User";
 import { calculateDeliveryFee, generateOrderNumber } from "../services/order.service";
 import { evaluatePromoCode, incrementPromoUsage } from "../services/promo.service";
-import { notifyAdminNewOrder, notifyAdminOrderCancelled, notifyCustomerOrderStatus } from "../services/telegram.service";
+import {
+  notifyAdminNewOrder,
+  notifyAdminOrderCancelled,
+  notifyAdminLowStock,
+  notifyCustomerOrderStatus,
+  STATUS_LABELS as ORDER_STATUS_LABELS,
+} from "../services/telegram.service";
+import { notifyAdmin, notifyUser } from "../services/notification.service";
+
+const LOW_STOCK_THRESHOLD = 5;
 
 export const createOrder = catchAsync(async (req: Request, res: Response) => {
   const { items, customer, deliveryMethod, paymentMethod, promoCode } = req.body;
@@ -66,15 +75,31 @@ export const createOrder = catchAsync(async (req: Request, res: Response) => {
     status: "PENDING",
   });
 
-  await Promise.all(
-    orderItems.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: -i.quantity } }))
+  const updatedProducts = await Promise.all(
+    orderItems.map((i) =>
+      Product.findOneAndUpdate({ _id: i.product }, { $inc: { stock: -i.quantity } }, { new: true })
+    )
   );
+  for (const p of updatedProducts) {
+    if (p && p.stock <= LOW_STOCK_THRESHOLD) {
+      notifyAdminLowStock(p.name, p.stock);
+      notifyAdmin("LOW_STOCK", "Ombordagi qoldiq kam", `${p.name} — qolgan: ${p.stock} dona`, `/admin/products`).catch(
+        (err) => console.error("[notification]", err)
+      );
+    }
+  }
 
   if (appliedPromo) await incrementPromoUsage(appliedPromo.id);
 
   await Cart.updateOne({ user: req.user!._id }, { $set: { items: [] } });
 
   notifyAdminNewOrder(order);
+  notifyAdmin(
+    "NEW_ORDER",
+    "Yangi buyurtma",
+    `#${order.orderNumber} — ${order.customer.name} — ${order.total.toLocaleString("uz-UZ")} UZS`,
+    `/admin/orders/${order.id}`
+  ).catch((err) => console.error("[notification]", err));
 
   sendSuccess(res, order, "Order created", 201);
 });
@@ -111,6 +136,12 @@ export const cancelMyOrder = catchAsync(async (req: Request, res: Response) => {
   await order.save();
 
   notifyAdminOrderCancelled(order);
+  notifyAdmin(
+    "ORDER_CANCELLED",
+    "Buyurtma bekor qilindi",
+    `#${order.orderNumber} — ${order.customer.name} tomonidan bekor qilindi`,
+    `/admin/orders/${order.id}`
+  ).catch((err) => console.error("[notification]", err));
 
   sendSuccess(res, order, "Order cancelled");
 });
@@ -178,9 +209,20 @@ export const adminUpdateOrderStatus = catchAsync(async (req: Request, res: Respo
   order.statusHistory.push({ status, changedAt: new Date(), note });
   await order.save();
 
-  if (notifyCustomer && order.user) {
-    const user = await User.findById(order.user);
-    if (user) notifyCustomerOrderStatus(user.telegramId, order);
+  if (order.user) {
+    const statusLabel = ORDER_STATUS_LABELS[status] ?? status;
+    await notifyUser(
+      String(order.user),
+      "ORDER_STATUS_CHANGED",
+      "Buyurtma holati yangilandi",
+      `#${order.orderNumber} — ${statusLabel}`,
+      `/profile/orders/${order.id}`
+    ).catch((err) => console.error("[notification]", err));
+
+    if (notifyCustomer) {
+      const user = await User.findById(order.user);
+      if (user) notifyCustomerOrderStatus(user.telegramId, order);
+    }
   }
 
   sendSuccess(res, order, "Order status updated");

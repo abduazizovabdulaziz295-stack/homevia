@@ -9,7 +9,8 @@ import { VerificationCode } from "../models/VerificationCode";
 import { User } from "../models/User";
 import { Admin } from "../models/Admin";
 import { generateVerificationCode, hashToken } from "../utils/generateCode";
-import { sendVerificationCodeMessage, sendLoginSuccessMessage } from "../services/telegram.service";
+import { sendVerificationCodeMessage, sendLoginSuccessMessage, notifyAdminNewCustomer } from "../services/telegram.service";
+import { notifyAdmin } from "../services/notification.service";
 import { signToken, signProfileTicket, verifyProfileTicket } from "../services/token.service";
 import { env } from "../config/env";
 
@@ -202,6 +203,14 @@ export const completeProfile = catchAsync(async (req: Request, res: Response) =>
   const token = signToken({ sub: user.id, type: "user" });
   res.cookie("token", token, cookieOptions());
   if (session.chatId) sendLoginSuccessMessage(session.chatId, user.firstName);
+
+  notifyAdminNewCustomer(`${user.firstName} ${user.lastName ?? ""}`.trim(), user.phone);
+  notifyAdmin(
+    "NEW_CUSTOMER",
+    "Yangi mijoz",
+    `${user.firstName} ${user.lastName ?? ""}`.trim(),
+    `/admin/customers/${user.id}`
+  ).catch((err) => console.error("[notification]", err));
 
   sendSuccess(res, { token, user }, "Profile created", 201);
 });

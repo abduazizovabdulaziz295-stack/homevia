@@ -1,6 +1,7 @@
 import { getBot } from "../bot/bot";
 import { env } from "../config/env";
 import { IOrder } from "../models/Order";
+import { formatUZS } from "../utils/format";
 
 function safe<T>(fn: () => Promise<T>): void {
   fn().catch((err) => console.error("[telegram.service]", err));
@@ -36,11 +37,7 @@ export function sendLoginSuccessMessage(chatId: number, firstName: string) {
   );
 }
 
-function formatUZS(n: number): string {
-  return new Intl.NumberFormat("uz-UZ").format(Math.round(n)) + " UZS";
-}
-
-const STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<string, string> = {
   PENDING: "Kutilmoqda",
   CONFIRMED: "Tasdiqlandi",
   PROCESSING: "Tayyorlanmoqda",
@@ -89,4 +86,35 @@ export function notifyAdminOrderCancelled(order: IOrder) {
     `Mijoz o'zi bekor qildi.`;
 
   safe(() => telegram().sendMessage(env.telegramAdminChatId, text, { parse_mode: "Markdown" }));
+}
+
+export function notifyAdminLowStock(productName: string, stock: number) {
+  if (!env.telegramAdminChatId) return;
+  safe(() =>
+    telegram().sendMessage(
+      env.telegramAdminChatId,
+      `⚠️ *Ombordagi qoldiq kam*\n\n${productName} — qolgan: ${stock} dona`,
+      { parse_mode: "Markdown" }
+    )
+  );
+}
+
+export function notifyAdminNewCustomer(name: string, phone: string) {
+  if (!env.telegramAdminChatId) return;
+  safe(() =>
+    telegram().sendMessage(env.telegramAdminChatId, `👤 *Yangi mijoz ro'yxatdan o'tdi*\n\n${name}\n${phone}`, {
+      parse_mode: "Markdown",
+    })
+  );
+}
+
+/** Only sends if the user has a linked Telegram chat (chatId is falsy for guests/never-logged-in — silently skipped). */
+export function notifyWishlistUpdate(chatId: number | undefined, text: string) {
+  if (!chatId) return;
+  safe(() => telegram().sendMessage(chatId, text, { parse_mode: "Markdown" }));
+}
+
+/** Sends free-form admin-composed text (segment broadcasts). Plain text — admin input isn't Markdown-escaped. */
+export function sendBroadcastMessage(chatId: number, text: string) {
+  safe(() => telegram().sendMessage(chatId, text));
 }

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, ShoppingBag, Star } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Heart, ShoppingBag, Star, Zap } from "lucide-react";
 import { Product } from "@/types";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useCartStore } from "@/store/cart-store";
@@ -11,7 +12,19 @@ import { useUIStore } from "@/store/ui-store";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 
+const NEW_WINDOW_DAYS = 14;
+
+function getBadge(product: Product): { label: string; className: string } | null {
+  if (product.discount > 0) return { label: `-${product.discount}%`, className: "bg-destructive text-destructive-foreground" };
+  if (product.featured) return { label: "🔥 TOP", className: "bg-foreground text-background" };
+  const isNew = Date.now() - new Date(product.createdAt).getTime() < NEW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  if (isNew) return { label: "🆕 YANGI", className: "bg-success text-success-foreground" };
+  if (product.popular) return { label: "⭐ BESTSELLER", className: "bg-accent text-accent-foreground" };
+  return null;
+}
+
 export function ProductCard({ product, className }: { product: Product; className?: string }) {
+  const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const setCartOpen = useUIStore((s) => s.setCartOpen);
   const isWishlisted = useIsWishlisted(product._id);
@@ -19,11 +32,10 @@ export function ProductCard({ product, className }: { product: Product; classNam
 
   const image = product.images[0]?.url;
   const outOfStock = product.stock <= 0;
+  const badge = getBadge(product);
+  const lowStock = !outOfStock && product.stock <= 5;
 
-  function handleAddToCart(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (outOfStock) return;
+  function addToCart() {
     addItem(
       {
         productId: product._id,
@@ -36,8 +48,23 @@ export function ProductCard({ product, className }: { product: Product; classNam
       },
       1
     );
+  }
+
+  function handleAddToCart(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (outOfStock) return;
+    addToCart();
     toast.success("Savatga qo'shildi");
     setCartOpen(true);
+  }
+
+  function handleQuickBuy(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (outOfStock) return;
+    addToCart();
+    router.push("/checkout");
   }
 
   function handleToggleWishlist(e: React.MouseEvent) {
@@ -68,8 +95,12 @@ export function ProductCard({ product, className }: { product: Product; classNam
         )}
 
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
-          {product.discount > 0 && <Badge variant="destructive">-{product.discount}%</Badge>}
-          {product.popular && <Badge variant="accent">Mashhur</Badge>}
+          {badge && <Badge className={cn("border-transparent", badge.className)}>{badge.label}</Badge>}
+          {lowStock && (
+            <Badge variant="outline" className="border-amber-500/40 bg-background/90 text-amber-600 dark:text-amber-400">
+              <Zap className="mr-0.5 h-3 w-3 fill-current" /> Tez sotilmoqda
+            </Badge>
+          )}
         </div>
 
         <button
@@ -89,13 +120,24 @@ export function ProductCard({ product, className }: { product: Product; classNam
           </div>
         )}
 
-        <button
-          onClick={handleAddToCart}
-          disabled={outOfStock}
-          className="absolute inset-x-3 bottom-3 flex translate-y-14 items-center justify-center gap-2 rounded-full bg-foreground py-2.5 text-sm font-medium text-background opacity-0 shadow-lg transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 disabled:pointer-events-none"
-        >
-          <ShoppingBag className="h-4 w-4" /> Savatga qo&apos;shish
-        </button>
+        <div className="absolute inset-x-3 bottom-3 flex translate-y-14 gap-1.5 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+          <button
+            onClick={handleAddToCart}
+            disabled={outOfStock}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground py-2.5 text-xs font-medium text-background shadow-lg disabled:pointer-events-none sm:text-sm"
+          >
+            <ShoppingBag className="h-4 w-4" /> Savatga
+          </button>
+          <button
+            onClick={handleQuickBuy}
+            disabled={outOfStock}
+            aria-label="Tez xarid qilish"
+            title="Tez xarid qilish"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg disabled:pointer-events-none sm:h-auto sm:w-11"
+          >
+            <Zap className="h-4 w-4 fill-current" />
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-4">

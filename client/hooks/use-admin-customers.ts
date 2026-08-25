@@ -1,17 +1,21 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { Order, User } from "@/types";
+import { CustomerSegment, Order, User } from "@/types";
 
 export interface AdminCustomer extends User {
   totalSpent: number;
   ordersCount: number;
+  lastOrderDate: string | null;
+  segments: CustomerSegment[];
 }
 
-export function useAdminCustomers(filters: { page?: number; limit?: number; search?: string } = {}) {
+export function useAdminCustomers(
+  filters: { page?: number; limit?: number; search?: string; segment?: CustomerSegment | "all" } = {}
+) {
   const params = new URLSearchParams();
-  Object.entries(filters).forEach(([k, v]) => v && params.set(k, String(v)));
+  Object.entries(filters).forEach(([k, v]) => v && v !== "all" && params.set(k, String(v)));
   const qs = params.toString();
 
   return useQuery({
@@ -20,6 +24,15 @@ export function useAdminCustomers(filters: { page?: number; limit?: number; sear
       const res = await api.get<AdminCustomer[]>(`/users/admin/all${qs ? `?${qs}` : ""}`);
       return { items: res.data, meta: res.meta };
     },
+  });
+}
+
+export function useBroadcastToSegment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { segment: CustomerSegment | "all"; message: string }) =>
+      api.post<{ sentCount: number }>("/users/admin/broadcast", payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "customers"] }),
   });
 }
 

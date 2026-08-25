@@ -9,6 +9,8 @@ import { useUIStore } from "@/store/ui-store";
 import { useCartStore } from "@/store/cart-store";
 import { useIsAuthenticated, useLogout } from "@/hooks/use-auth";
 import { useWishlist } from "@/hooks/use-wishlist";
+import { useMyNotifications, useMarkNotificationRead, useMarkAllNotificationsRead } from "@/hooks/use-notifications";
+import { NotificationBell } from "@/components/shared/notification-bell";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "./theme-toggle";
 import { SearchBar } from "./search-bar";
@@ -44,6 +46,9 @@ export function Navbar() {
   const { isAuthenticated, user } = useIsAuthenticated();
   const { data: wishlist } = useWishlist();
   const logout = useLogout();
+  const { data: notifications, isLoading: notificationsLoading } = useMyNotifications();
+  const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -134,6 +139,16 @@ export function Navbar() {
               </Badge>
             )}
           </Button>
+
+          {isAuthenticated && (
+            <NotificationBell
+              items={notifications?.items ?? []}
+              unreadCount={notifications?.unreadCount ?? 0}
+              isLoading={notificationsLoading}
+              onItemClick={(n) => !n.isRead && markRead.mutate(n._id)}
+              onMarkAllRead={() => markAllRead.mutate()}
+            />
+          )}
 
           <div className="hidden sm:block">
             <ThemeToggle />

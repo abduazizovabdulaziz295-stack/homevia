@@ -9,6 +9,7 @@ import wishlistRoutes from "./wishlist.routes";
 import analyticsRoutes from "./analytics.routes";
 import settingsRoutes from "./settings.routes";
 import promoRoutes from "./promo.routes";
+import notificationRoutes from "./notification.routes";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use("/wishlist", wishlistRoutes);
 router.use("/analytics", analyticsRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/promo", promoRoutes);
+router.use("/notifications", notificationRoutes);
 
 export default router;

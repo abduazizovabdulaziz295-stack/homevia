@@ -4,6 +4,8 @@ import { ApiError } from "../utils/ApiError";
 import { sendSuccess } from "../utils/ApiResponse";
 import { User } from "../models/User";
 import { Order } from "../models/Order";
+import { computeCustomerStats, countSegments, CustomerSegment } from "../services/segment.service";
+import { sendBroadcastMessage } from "../services/telegram.service";
 
 export const updateProfile = catchAsync(async (req: Request, res: Response) => {
   const user = req.user!;
@@ -46,6 +48,16 @@ export const adminListCustomers = catchAsync(async (req: Request, res: Response)
     ];
   }
 
+  const stats = await computeCustomerStats();
+  const segmentCounts = countSegments(stats);
+
+  if (q.segment && q.segment !== "all") {
+    const matchingIds = Array.from(stats.entries())
+      .filter(([, s]) => s.segments.includes(q.segment as CustomerSegment))
+      .map(([id]) => id);
+    filter._id = { $in: matchingIds };
+  }
+
   const [users, total] = await Promise.all([
     User.find(filter)
       .sort({ createdAt: -1 })
@@ -54,19 +66,47 @@ export const adminListCustomers = catchAsync(async (req: Request, res: Response)
     User.countDocuments(filter),
   ]);
 
-  const spendByUser = await Order.aggregate([
-    { $match: { user: { $in: users.map((u) => u._id) }, status: { $ne: "CANCELLED" } } },
-    { $group: { _id: "$user", totalSpent: { $sum: "$total" }, orders: { $sum: 1 } } },
-  ]);
-  const spendMap = new Map(spendByUser.map((s) => [String(s._id), s]));
+  const result = users.map((u) => {
+    const s = stats.get(String(u._id));
+    return {
+      ...u.toObject(),
+      totalSpent: s?.totalSpent ?? 0,
+      ordersCount: s?.ordersCount ?? 0,
+      lastOrderDate: s?.lastOrderDate ?? null,
+      segments: s?.segments ?? [],
+    };
+  });
 
-  const result = users.map((u) => ({
-    ...u.toObject(),
-    totalSpent: spendMap.get(String(u._id))?.totalSpent ?? 0,
-    ordersCount: spendMap.get(String(u._id))?.orders ?? 0,
-  }));
+  sendSuccess(res, result, "OK", 200, {
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    segmentCounts,
+  });
+});
 
-  sendSuccess(res, result, "OK", 200, { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) });
+export const adminBroadcastToSegment = catchAsync(async (req: Request, res: Response) => {
+  const { segment, message } = req.body as { segment: CustomerSegment | "all"; message: string };
+
+  const stats = await computeCustomerStats();
+  const targetIds =
+    segment === "all"
+      ? Array.from(stats.keys())
+      : Array.from(stats.entries())
+          .filter(([, s]) => s.segments.includes(segment))
+          .map(([id]) => id);
+
+  if (targetIds.length === 0) {
+    return sendSuccess(res, { sentCount: 0 }, "Yuboriladigan mijoz topilmadi");
+  }
+
+  const users = await User.find({ _id: { $in: targetIds } }).select("telegramId");
+  for (const u of users) {
+    sendBroadcastMessage(u.telegramId, message);
+  }
+
+  sendSuccess(res, { sentCount: users.length }, "Xabar yuborildi");
 });
 
 export const adminGetCustomerById = catchAsync(async (req: Request, res: Response) => {
